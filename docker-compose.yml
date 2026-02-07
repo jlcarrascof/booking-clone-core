@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # 1. El Servidor Web (El Tráfico)
+  nginx:
+    image: nginx:1.25-bookworm
+    ports:
+      - "80:80"
+    volumes:
+      - ./src:/var/www/html
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - php
+    networks:
+      - app-network
+
+  # 2. El Motor (PHP-FPM)
+  php:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    volumes:
+      - ./src:/var/www/html
+    networks:
+      - app-network
+
+  # 3. La Base de Datos
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: booking_db
+      MYSQL_USER: user
+      MYSQL_PASSWORD: user_pass
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+    networks:
+      - app-network
+
+  # 4. El Sidecar de Frontend (Vite/Node)
+  vite:
+    image: node:20-bookworm
+    working_dir: /var/www/html
+    volumes:
+      - ./src:/var/www/html
+    ports:
+      - "5173:5173" # Puerto por defecto de Vite
+    command: ["npm", "run", "dev", "--", "--host"]
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  db_data:
